@@ -1,0 +1,17 @@
+extends layout
+block title
+  title Мої задачі
+block content
+  form#taskForm
+    input#title(type="text", placeholder="Назва задачі")
+    button(type="submit") Додати
+  ul#taskList
+    each task in tasks
+      li(data-id=task.id)
+        if task.completed
+          s= task.title
+          |  (Виконано)
+        else
+          span= task.title
+        button.toggle(type="button") Змінити статус
+        button.remove(type="button") Видалити
