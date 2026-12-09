@@ -1,0 +1,58 @@
+const notyf = new Notyf({ duration: 3000 });
+const form = document.querySelector('#taskForm');
+const list = document.querySelector('#taskList');
+async function request(url, method, body) {
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      notyf.error(data.message || 'Помилка запиту');
+      return false;
+    }
+    notyf.success(data.message);
+    await refreshTasks();
+    return true;
+  } catch (error) {
+    notyf.error('Помилка з’єднання з сервером');
+    return false;
+  }
+}
+async function refreshTasks() {
+  const response = await fetch('/api/tasks');
+  if (!response.ok) throw new Error('Не вдалося отримати список');
+  const tasks = await response.json();
+  list.replaceChildren();
+  for (const task of tasks) {
+    const li = document.createElement('li');
+    li.dataset.id = task.id;
+    const title = document.createElement(task.completed ? 's' : 'span');
+    title.textContent = task.title;
+    li.append(title);
+    if (task.completed) li.append(' (Виконано)');
+    for (const [cls, label] of [['toggle', 'Змінити статус'],
+                                ['remove', 'Видалити']]) {
+      const button = document.createElement('button');
+      button.className = cls;
+      button.type = 'button';
+      button.textContent = label;
+      li.append(button);
+    }
+    list.append(li);
+  }
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const title = document.querySelector('#title').value;
+  if (await request('/api/tasks', 'POST', { title })) form.reset();
+});
+list.addEventListener('click', event => {
+  const li = event.target.closest('li');
+  if (!li) return;
+  const url = '/api/tasks/' + li.dataset.id;
+  if (event.target.matches('.toggle')) request(url, 'PUT');
+  if (event.target.matches('.remove')) request(url, 'DELETE');
+});
